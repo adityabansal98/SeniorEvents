@@ -1,0 +1,72 @@
+// Senior Event Aggregator — normalized event schema (PRD §3.B)
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Municipal / community data sources for ingestion
+enum OrganizationSource {
+  CAMBRIDGE_SENIOR_CENTER
+  CAMBRIDGE_PUBLIC_LIBRARY
+  LOCAL_CULTURAL_GROUP
+}
+
+enum CostType {
+  FREE
+  PAID
+}
+
+/// Standardized categories for filtering and display
+enum EventCategory {
+  WELLNESS_YOGA
+  TECHNOLOGY_DIGITAL_LITERACY
+  ARTS_CRAFTS
+  SOCIAL_SATSANG
+  EDUCATION_LECTURE
+  FITNESS
+  GAMES_RECREATION
+  NUTRITION_COOKING
+  OTHER
+}
+
+model Event {
+  id                 String             @id @default(cuid())
+  title              String
+  description        String
+  organizationSource OrganizationSource
+  /// Calendar date (stored at UTC midnight for the local event day)
+  date               DateTime
+  /// Local time in 24h format, e.g. "09:30"
+  startTime          String
+  endTime            String?
+  /// Full display address or "Virtual" for online events
+  location           String
+  locationCity       String             @default("Cambridge")
+  roomNumber         String?
+  virtualLink        String?
+  costType           CostType           @default(FREE)
+  /// Human-readable cost detail, e.g. "$3 materials fee"
+  costDetail         String?
+  categories         EventOnCategory[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([date])
+  @@index([organizationSource])
+  @@index([locationCity])
+}
+
+model EventOnCategory {
+  eventId  String
+  category EventCategory
+  event    Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, category])
+  @@index([category])
+}
